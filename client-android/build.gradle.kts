@@ -49,6 +49,7 @@ nordicNexusPublishing {
 
 android {
     namespace = "no.nordicsemi.kotlin.ble.client.android"
+    compileSdk = 36
 }
 
 dependencies {

@@ -95,3 +95,25 @@ class ProximityChanged<P: Peripheral<*, *>>(
         FAR,
     }
 }
+
+/**
+ * An event indicating the distance to the peripheral has changed.
+ *
+ * @property distance The distance in meters.
+ * @property technology The technology used to measure the distance.
+ */
+class RangingResult<P: Peripheral<*, *>>(
+    peripheral: P,
+    val distance: Float?,
+    val technology: RangingTechnology
+): RangeEvent<P>(peripheral)
+
+/**
+ * The technology used to measure the distance.
+ */
+enum class RangingTechnology {
+    /** Distance estimated based on RSSI. */
+    RSSI,
+    /** Distance measured using Channel Sounding. */
+    CHANNEL_SOUNDING,
+}

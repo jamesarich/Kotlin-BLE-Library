@@ -51,15 +51,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import no.nordicsemi.kotlin.ble.client.MonitoringEvent
+import no.nordicsemi.kotlin.ble.client.ProximityChanged
 import no.nordicsemi.kotlin.ble.client.RangeEvent
+import no.nordicsemi.kotlin.ble.client.RangingResult
+import no.nordicsemi.kotlin.ble.client.RangingTechnology
 import no.nordicsemi.kotlin.ble.client.android.CentralManager
 import no.nordicsemi.kotlin.ble.client.android.ConjunctionFilterScope
 import no.nordicsemi.kotlin.ble.client.android.Peripheral
@@ -313,7 +320,32 @@ internal class NativeCentralManagerImpl(
     }
 
     override fun range(peripheral: Peripheral, timeout: Duration): Flow<RangeEvent<Peripheral>> {
-        TODO("Not yet implemented")
+        if (Build.VERSION.SDK_INT >= 36) {
+            return AndroidRangingCompat.range(applicationContext, peripheral)
+        }
+
+        return flow {
+            var previousProximity = ProximityChanged.Proximity.UNKNOWN
+
+            scan(timeout = timeout) {
+                Address(peripheral.identifier)
+            }.collect { result ->
+                val rssi = result.rssi
+                val proximity = when {
+                    rssi > -60 -> ProximityChanged.Proximity.IMMEDIATE
+                    rssi > -80 -> ProximityChanged.Proximity.NEAR
+                    rssi > -100 -> ProximityChanged.Proximity.FAR
+                    else -> ProximityChanged.Proximity.UNKNOWN
+                }
+
+                emit(RangingResult(peripheral, null, RangingTechnology.RSSI))
+
+                if (proximity != previousProximity) {
+                    emit(ProximityChanged(peripheral, previousProximity, proximity))
+                    previousProximity = proximity
+                }
+            }
+        }
     }
 
     override fun close() {
